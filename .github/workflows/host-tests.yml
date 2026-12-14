@@ -1,0 +1,30 @@
+name: Host Java tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  host-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Compile pure Java meter and regression tests
+        run: |
+          mkdir -p "$RUNNER_TEMP/taxi-tests"
+          javac --release 8 -encoding UTF-8 -d "$RUNNER_TEMP/taxi-tests" \
+            app/src/com/veloster/vehicle/Taxi{Meter,Tariff,Zones,ZoneData}.java \
+            app/src/dev/gen5w/taxi/SpeedIntervals.java tests/*.java
+      - name: Run fare, GPS area, and telemetry interval tests
+        run: |
+          for test in TaxiMeterTest TaxiZonesTest dev.gen5w.taxi.SpeedIntervalsTest; do
+            java -cp "$RUNNER_TEMP/taxi-tests" "$test"
+          done

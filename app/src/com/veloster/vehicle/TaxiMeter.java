@@ -116,7 +116,7 @@ public final class TaxiMeter {
      */
     public synchronized boolean place(int z, String table) {
         zoneFresh = z >= 0;
-        if (z < 0) return false;
+        if (z < 0) { flip = 0; return false; }
         zone = z;
         if (state != HIRED) return table != null && setArea(table);
         if (startZone < 0) startZone = z;   // started before the first fix: this is the trip's area
@@ -151,9 +151,9 @@ public final class TaxiMeter {
     public synchronized void start(int hour) { start(hour, System.currentTimeMillis()); }
     public synchronized void start(int hour, long wallMs) {
         meterM = distanceM = stepProgress = 0; elapsedMs = slowMs = 0; steps = 0;
+        startZone = zoneFresh ? zone : -1; autoOut = false; flip = 0;
         baseCharged = fareRaw = tariff.baseFare * (1 + rate(hour));
         startWall = wallMs; endWall = 0;
-        startZone = zoneFresh ? zone : -1; autoOut = false; flip = 0;
         state = HIRED;
     }
 
