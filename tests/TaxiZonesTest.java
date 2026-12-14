@@ -60,6 +60,31 @@ public final class TaxiZonesTest {
         near(g.rate(12),0.2f,"Gyeonggi's out-of-area 20 % at noon");
         g.place(suwon,"경기");g.place(suwon,"경기");g.place(suwon,"경기");check(!g.outOfCity(),"back in the start area");
         g.place(-1,null);check(!g.located()&&g.area().equals("경기"),"a lost fix keeps what was known");
+        // A paid ride's GPS surcharge must not affect the next ride's base fare.
+        TaxiMeter next=new TaxiMeter();next.place(seoulZ,"서울");next.start(12);
+        next.place(suwon,"경기");next.place(suwon,"경기");next.place(suwon,"경기");
+        check(next.autoOutside(),"first ride finishes outside its starting area");
+        next.stop();
+        next.place(suwon,"경기");next.start(12);
+        check(next.baseCharged()==4800&&next.fare()==4800&&!next.autoOutside(),
+            "next ride starts locally without the previous ride's GPS surcharge: "+next.fare());
+        next.stop();next.toggleOutOfCity();next.start(12);
+        check(next.outOfCity()&&next.baseCharged()==5800,"manual surcharge remains selected for the next ride");
+
+        // A missing fix breaks a pending transition, while preserving the confirmed surcharge.
+        TaxiMeter interrupted=new TaxiMeter();interrupted.place(seoulZ,"서울");interrupted.start(12);
+        interrupted.place(suwon,"경기");interrupted.place(suwon,"경기");
+        interrupted.place(-1,null);interrupted.place(suwon,"경기");
+        check(!interrupted.autoOutside(),"lost GPS resets the pending exit count");
+        interrupted.place(suwon,"경기");check(!interrupted.autoOutside(),"exit still needs three fresh confirmations");
+        interrupted.place(suwon,"경기");check(interrupted.autoOutside(),"three uninterrupted outside fixes confirm exit");
+        interrupted.place(seoulZ,"서울");interrupted.place(seoulZ,"서울");
+        interrupted.place(-1,null);
+        check(!interrupted.located()&&interrupted.autoOutside(),"lost GPS holds the confirmed outside state");
+        interrupted.place(seoulZ,"서울");
+        check(interrupted.autoOutside(),"lost GPS resets the pending return count");
+        interrupted.place(seoulZ,"서울");check(interrupted.autoOutside(),"return still needs three fresh confirmations");
+        interrupted.place(seoulZ,"서울");check(!interrupted.autoOutside(),"three uninterrupted home fixes confirm return");
         // Auto start: moving off starts a trip; after paying the car must stop before the next one
         TaxiMeter a=new TaxiMeter();
         check(!a.autoStart(2,12)&&a.state()==TaxiMeter.VACANT,"crawling does not start");
